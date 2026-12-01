@@ -2,9 +2,7 @@
 
 Check construction photos against a written site safety policy with SubQ Snap.
 
-<a href="output/site-inspection-live-16x9.mp4"><img src="output/site-inspection-live-16x9-poster.png" alt="Site Inspection: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/cd286bad-6e87-45a4-b47e-2740b8e95d08
 
 ## How it works
 

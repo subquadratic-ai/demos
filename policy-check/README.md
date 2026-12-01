@@ -2,9 +2,7 @@
 
 Check one claim against a whole 380-page rulebook in a single SubQ Snap request. Snap names the clause it breaks.
 
-<a href="output/policy-check-live-16x9.mp4"><img src="output/policy-check-live-16x9-poster.png" alt="Policy Check: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/dc5164ae-c731-4eb0-b394-30868d40ef65
 
 Ask whether a claim, such as "Guaranteed 5% return", is within policy. Snap reads the whole rulebook, about 212K tokens, in one request, names the clauses the claim contradicts, then judges it against each of them. The answer comes back in about 3 seconds, under the claim: the clause it breaks, quoted from the policy, and how many pages and tokens Snap read and how long it took.
 

@@ -2,9 +2,7 @@
 
 Age-gate a show or YouTube video from its full transcript, with SubQ Snap.
 
-<a href="output/screen-scout-live-16x9.mp4"><img src="output/screen-scout-live-16x9-poster.png" alt="Screen Scout: 20-second recording of the live app" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live app. Click to play.</sub>
+https://github.com/user-attachments/assets/128a42c0-93d7-4682-a029-1f1515980224
 
 ## How it works
 

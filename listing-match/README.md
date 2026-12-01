@@ -2,9 +2,7 @@
 
 Screen every listing in a city against a guest's wishes, cover photos included, with **SubQ Snap** (`subq-snap-latest`). Optionally race an LLM on the same listings and the same photos.
 
-<a href="output/listing-match-live-16x9.mp4"><img src="output/listing-match-live-16x9-poster.png" alt="Listing Match: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/45d99572-5ec4-477a-981d-df76a4464bbd
 
 Each wish ("real desk for work", "stylish interior", "pool") is one yes/no decision per listing, and some are judged from the photo. The page times and prices every model live, then shows how much faster and cheaper SubQ was and how closely the LLM agreed with it.
 

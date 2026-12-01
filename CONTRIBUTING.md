@@ -68,13 +68,13 @@ python record_live.py cut      # hook, recording, results over the demo, end car
 
 `record` needs your demo running locally with a key. `cut` needs matplotlib and ffmpeg. Commit the `.json` from `takes/`, not the `.webm`: when the `.webm` is gone, `cut` reuses the recording from the mp4 already in `output/`, so you can change the result cards without recording again.
 
-Put the video under the title of the demo's README, linked from its poster (GitHub plays the mp4 when it's clicked):
+Put the 16:9 video under the title of the demo's README so it plays right on the page. GitHub only plays videos that were uploaded through its website, not mp4 files in the repo, so:
 
-```html
-<a href="output/<demo>-live-16x9.mp4"><img src="output/<demo>-live-16x9-poster.png" alt="<Demo>: 20-second recording of the live page" width="100%"></a>
+1. On github.com, drag `output/<demo>-live-16x9.mp4` into any comment box (an issue or your pull request). You don't need to post the comment.
+2. When the upload finishes, the box shows a link like `https://github.com/user-attachments/assets/<id>`. Copy it.
+3. Paste the link on its own line under the README's title and one-line description. GitHub shows it as a video player.
 
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
-```
+Keep both mp4s in `output/` too: they are the source files. Upload again and swap the link whenever you re-cut a video.
 
 ## Style
 

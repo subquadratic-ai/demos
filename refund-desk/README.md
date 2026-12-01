@@ -2,9 +2,7 @@
 
 Approve, decline or escalate a refund from the company's policies and the customer's signed agreement, with SubQ Snap.
 
-<a href="output/refund-desk-live-16x9.mp4"><img src="output/refund-desk-live-16x9-poster.png" alt="Refund Desk: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/bfa18c7d-267b-4dc3-9efd-75403484ed1e
 
 A support agent at Northstar Software, a fictional company, picks a case file, reads the policies and signed documents, and runs a decision. Snap is called through the Decisions API from the server; the browser never sees the API key.
 

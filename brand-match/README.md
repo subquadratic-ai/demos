@@ -2,9 +2,7 @@
 
 Rank a brand's whole 250-asset library against a new customer upload, in one SubQ Snap request.
 
-<a href="output/brand-match-live-16x9.mp4"><img src="output/brand-match-live-16x9-poster.png" alt="Brand Match: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/f615b707-042f-4d53-ab86-7e6468fb51d5
 
 ## How it works
 

@@ -2,9 +2,7 @@
 
 SubQ Snap reads a whole repository once and hands a coding agent only the files and lines a change needs. Same task, same model, fewer input tokens.
 
-<a href="output/context-curation-live-16x9.mp4"><img src="output/context-curation-live-16x9-poster.png" alt="Context Curation: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/e47acdd2-1009-4f01-a53b-457cda66a373
 
 ## How it works
 

@@ -2,9 +2,7 @@
 
 Screen a stack of resumes against one job description, requirement by requirement, with SubQ Snap.
 
-<a href="output/candidate-screening-live-16x9.mp4"><img src="output/candidate-screening-live-16x9-poster.png" alt="Candidate Screening: 20-second recording of the live page" width="100%"></a>
-
-<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+https://github.com/user-attachments/assets/2fc29448-5e0a-447d-818a-b7b2b281123c
 
 > [!WARNING]
 > **Demo only. Do not use it for real hiring decisions.** Automated screening of job candidates is regulated in many places (for example NYC Local Law 144 and the EU AI Act), with bias-audit, notice and human-oversight duties this demo does not meet.
