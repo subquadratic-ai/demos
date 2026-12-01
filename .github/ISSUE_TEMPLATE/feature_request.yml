@@ -1,0 +1,16 @@
+name: Idea or new demo
+description: Suggest an improvement or a new demo.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What's the idea?
+      description: What would it show, and who would find it useful?
+    validations:
+      required: true
+  - type: textarea
+    id: decision
+    attributes:
+      label: What decision would Snap make?
+      description: The question and the options Snap would put probabilities on.
