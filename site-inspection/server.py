@@ -9,7 +9,6 @@ POST /api/inspect   four Snap requests at once, one per photo: a verdict and a r
 Standard library only.
 """
 import json
-import mimetypes
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -25,12 +24,26 @@ def short(rule):
     return f"{num} {rest.split('.')[0]}"
 
 
-def static(folder, url_path):
-    """A file directly inside folder, by the last segment of the URL path, or None. No dot-files, no
-    subfolders, so `..` and friends cannot leave the folder."""
-    name = url_path.split("?", 1)[0].rsplit("/", 1)[-1]
-    p = os.path.join(folder, name)
-    return p if name and not name.startswith(".") and os.path.isfile(p) else None
+TYPES = {".ttf": "font/ttf", ".otf": "font/otf", ".woff2": "font/woff2", ".jpg": "image/jpeg",
+         ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml"}
+
+
+def listing(folder):
+    """The servable files directly inside folder, by name: no dot-files, no subfolders, known types only."""
+    if not os.path.isdir(folder):
+        return {}
+    return {n: (os.path.join(folder, n), TYPES[os.path.splitext(n)[1].lower()]) for n in os.listdir(folder)
+            if not n.startswith(".") and os.path.splitext(n)[1].lower() in TYPES and os.path.isfile(os.path.join(folder, n))}
+
+
+def static(files, url_path):
+    """(path, content type) for the file named by the last segment of the URL path, or None. Only names
+    listed at startup are served, so the request never builds a path."""
+    return files.get(url_path.split("?", 1)[0].rsplit("/", 1)[-1])
+
+
+FONT_FILES = listing(FONTS)
+PHOTO_FILES = listing(os.path.join(HERE, "data", "photos"))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -49,11 +62,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ("/", "/index.html") or self.path.startswith("/?"):
             return self.send(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8")
-        for prefix, folder in (("/fonts/", FONTS), ("/photos/", os.path.join(HERE, "data", "photos"))):
+        for prefix, files in (("/fonts/", FONT_FILES), ("/photos/", PHOTO_FILES)):
             if self.path.startswith(prefix):
-                p = static(folder, self.path)
-                if p:
-                    return self.send(200, open(p, "rb").read(), mimetypes.guess_type(p)[0] or "application/octet-stream")
+                hit = static(files, self.path)
+                if hit:
+                    return self.send(200, open(hit[0], "rb").read(), hit[1])
         if self.path == "/api/set":
             photos = [p for f in I.SET for p in I.PHOTOS if p["file"] == f]
             return self.send(200, {"photos": photos, "rules": [short(r) for r in I.RULES.values()],

@@ -10,7 +10,6 @@ POST /api/pass2    {"paths": [...]} -> one probability per top-level block, and 
 Every number the page shows comes from these responses. Standard library only.
 """
 import json
-import mimetypes
 import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -26,12 +25,22 @@ PATHS = {f["path"] for f in FILES}
 MAX_BODY = 64 * 1024
 
 
-def static(folder, url_path):
-    """A file directly inside folder, by the last segment of the URL path, or None. No dot-files, no
-    subfolders, so `..` and friends cannot leave the folder."""
-    name = url_path.split("?", 1)[0].rsplit("/", 1)[-1]
-    p = os.path.join(folder, name)
-    return p if name and not name.startswith(".") and os.path.isfile(p) else None
+TYPES = {".ttf": "font/ttf", ".otf": "font/otf", ".woff2": "font/woff2", ".jpg": "image/jpeg",
+         ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml"}
+
+
+def listing(folder):
+    """The servable files directly inside folder, by name: no dot-files, no subfolders, known types only."""
+    if not os.path.isdir(folder):
+        return {}
+    return {n: (os.path.join(folder, n), TYPES[os.path.splitext(n)[1].lower()]) for n in os.listdir(folder)
+            if not n.startswith(".") and os.path.splitext(n)[1].lower() in TYPES and os.path.isfile(os.path.join(folder, n))}
+
+
+def static(files, url_path):
+    """(path, content type) for the file named by the last segment of the URL path, or None. Only names
+    listed at startup are served, so the request never builds a path."""
+    return files.get(url_path.split("?", 1)[0].rsplit("/", 1)[-1])
 
 
 def read_json(handler):
@@ -47,6 +56,9 @@ def read_json(handler):
     except ValueError:
         return None
     return body if isinstance(body, dict) else None
+
+
+FONT_FILES = listing(FONTS)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -66,9 +78,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html") or self.path.startswith("/?"):
             return self.send(200, open(os.path.join(HERE, "index.html"), "rb").read(), "text/html; charset=utf-8")
         if self.path.startswith("/fonts/"):
-            p = static(FONTS, self.path)
-            if p:
-                return self.send(200, open(p, "rb").read(), mimetypes.guess_type(p)[0] or "font/ttf")
+            hit = static(FONT_FILES, self.path)
+            if hit:
+                return self.send(200, open(hit[0], "rb").read(), hit[1])
         if self.path == "/api/repo":
             return self.send(200, {"task": curate.TASK, "commit": curate.REPO_COMMIT, "repo": "true-myth/true-myth",
                                    "files": [{"path": f["path"], "lines": f["lines"]} for f in FILES],

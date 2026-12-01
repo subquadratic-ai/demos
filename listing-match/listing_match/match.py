@@ -97,8 +97,9 @@ PRESETS = {
 
 
 def load_city(slug: str) -> dict:
-    path = DATA / f"{slug}.json"
-    if not path.exists() or not slug.replace("-", "").isalnum():
+    """A city's data by slug. Only files in data/ are looked up, so the slug never builds a path."""
+    path = {p.stem: p for p in DATA.glob("*.json")}.get(slug)
+    if path is None:
         raise KeyError(slug)
     return json.loads(path.read_text())
 
