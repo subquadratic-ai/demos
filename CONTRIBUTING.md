@@ -44,8 +44,37 @@ New demos are great. A good one:
 - **Shows the probabilities.** The point of these demos is that Snap puts a probability on every option. Make that visible.
 - **Uses made-up data.** No real people's personal information, and nothing you don't have the right to share.
 - **Is added to CI.** Add the folder to the matrix in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) and a row to the table in the root [README](README.md).
+- **Has a 20-second video** in the format below, shown right under the title of its README.
 
 The easiest start is to copy `chess/` and replace `src/chess/` with your own idea. If you're unsure whether something fits, open an issue first and ask.
+
+## Demo videos
+
+Every workload demo ships a 20-second video recorded from its real page, in two sizes: `output/<demo>-live-16x9.mp4` (1920×1080) and `output/<demo>-live-1x1.mp4` (1080×1080), each with a `-poster.png` still. They all follow one shape:
+
+1. **Hook** (2.5 s): one question on a dark card, such as "Which brand asset fits this post?".
+2. **The real app** at real speed, with no cuts inside the run and a "Real app · real time · no cuts" tag at the bottom. If a long stretch has to be sped up, the tag says so ("Real app · 4× speed").
+3. **The results, on top of the demo.** When the run ends, the page holds on its last frame and dims, and the result cards (the time, the tokens, the decision) appear over it. Never cut to a separate screen for the results: the viewer should always see that the numbers came from the page behind them.
+4. **End card** (3 s): the color SubQ lockup on white.
+
+Every number on a result card is the page's own result from that take, not typed in by hand.
+
+[`brand/live_cut.py`](brand/live_cut.py) builds this shape for you, so don't draw cards or edit the video by hand. Each demo keeps a small `record_live.py` (copy [`brand-match/record_live.py`](brand-match/record_live.py)) with two commands:
+
+```bash
+python record_live.py record   # drives the page with Playwright; writes takes/live-<size>.webm and .json
+python record_live.py cut      # hook, recording, results over the demo, end card -> output/
+```
+
+`record` needs your demo running locally with a key. `cut` needs matplotlib and ffmpeg. Commit the `.json` from `takes/`, not the `.webm`: when the `.webm` is gone, `cut` reuses the recording from the mp4 already in `output/`, so you can change the result cards without recording again.
+
+Put the video under the title of the demo's README, linked from its poster (GitHub plays the mp4 when it's clicked):
+
+```html
+<a href="output/<demo>-live-16x9.mp4"><img src="output/<demo>-live-16x9-poster.png" alt="<Demo>: 20-second recording of the live page" width="100%"></a>
+
+<sub>▶ 20 seconds, recorded from the live page. Click to play.</sub>
+```
 
 ## Style
 

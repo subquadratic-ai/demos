@@ -71,7 +71,7 @@ Vite + React. Run them with the quick start above.
 | [Site Inspection](site-inspection/) | Check construction photos against a written site safety policy. | Python script |
 | [Context Curation](context-curation/) | Snap reads a whole repo once and hands a coding agent only the files and lines that matter. | Python script |
 
-Each workload folder has an `output/` folder with two 20-second videos (16:9 and 1:1) recorded from the real page. The scripts that cut them (`record_live.py`, `render_format.py`) share [`brand/`](brand/): the logos, the IBM Plex fonts and the record-and-cut helper. They need matplotlib, Playwright and ffmpeg.
+Each workload folder has an `output/` folder with two 20-second videos (16:9 and 1:1) recorded from the real page: a hook, the real app at real speed, the results shown over the demo, and the SubQ logo. The scripts that cut them (`record_live.py`, `render_format.py`) share [`brand/`](brand/): the logos, the IBM Plex fonts and the record-and-cut helper. They need matplotlib, Playwright and ffmpeg. See [Demo videos](CONTRIBUTING.md#demo-videos) for the format.
 
 ## How the demos are built
 
