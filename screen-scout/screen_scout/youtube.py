@@ -37,6 +37,8 @@ _CACHE_DIR = Path(__file__).resolve().parent.parent / "data" / "cache"
 
 
 def _cache_paths(video_id: str) -> tuple[Path, Path]:
+    if not _VIDEO_ID_RE.fullmatch(video_id):
+        raise YouTubeFetchError(f"Not a YouTube video ID: {video_id!r}")
     srt = _CACHE_DIR / f"{video_id}.srt"
     meta = _CACHE_DIR / f"{video_id}.meta.json"
     return srt, meta
@@ -138,7 +140,7 @@ class YouTubeVideo:
         return self.segments[-1].end
 
 
-_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+_VIDEO_ID_RE = re.compile(r"[A-Za-z0-9_-]{11}")
 _PLAYLIST_ID_RE = re.compile(r"^(PL|UU|FL|LL|OL)[A-Za-z0-9_-]{10,}$")
 
 
@@ -206,22 +208,22 @@ def fetch_playlist_video_ids(url: str, *, limit: int = 25) -> list[str]:
 
 def extract_video_id(url_or_id: str) -> str:
     """Accept either a full YouTube URL or a bare 11-char video ID."""
-    if _VIDEO_ID_RE.match(url_or_id):
+    if _VIDEO_ID_RE.fullmatch(url_or_id):
         return url_or_id
 
     parsed = urlparse(url_or_id)
     if parsed.hostname in {"youtu.be"}:
         candidate = parsed.path.lstrip("/")
-        if _VIDEO_ID_RE.match(candidate):
+        if _VIDEO_ID_RE.fullmatch(candidate):
             return candidate
 
-    if parsed.hostname and "youtube.com" in parsed.hostname:
+    if parsed.hostname and (parsed.hostname == "youtube.com" or parsed.hostname.endswith(".youtube.com")):
         qs = parse_qs(parsed.query)
-        if "v" in qs and _VIDEO_ID_RE.match(qs["v"][0]):
+        if "v" in qs and _VIDEO_ID_RE.fullmatch(qs["v"][0]):
             return qs["v"][0]
         # /shorts/<id> or /embed/<id>
         path_parts = [p for p in parsed.path.split("/") if p]
-        if path_parts and _VIDEO_ID_RE.match(path_parts[-1]):
+        if path_parts and _VIDEO_ID_RE.fullmatch(path_parts[-1]):
             return path_parts[-1]
 
     raise YouTubeFetchError(f"Could not extract video ID from {url_or_id!r}")
@@ -269,12 +271,15 @@ def _fetch_youtube_claims(video_id: str) -> dict:
     if response.status_code != 200:
         return {}
 
-    match = re.search(r"ytInitialPlayerResponse\s*=\s*(\{.+?\});", response.text)
-    if not match:
+    start = response.text.find("ytInitialPlayerResponse")
+    brace = response.text.find("{", start) if start != -1 else -1
+    if brace == -1:
         return {}
     try:
-        pr = _json.loads(match.group(1))
+        pr, _ = _json.JSONDecoder().raw_decode(response.text, brace)
     except Exception:  # noqa: BLE001 — any JSON issue, bail cleanly
+        return {}
+    if not isinstance(pr, dict):
         return {}
 
     micro = pr.get("microformat", {}).get("playerMicroformatRenderer", {})

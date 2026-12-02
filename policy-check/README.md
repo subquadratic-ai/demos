@@ -1,6 +1,12 @@
-# Policy Contradiction Check
+# Policy Check
 
-A launch demo for **SubQ Snap**, a long-context decision model. Ask whether a claim, such as "Guaranteed 5% return", is within policy. Snap reads the whole 380-page rulebook, about 212K tokens, in one request, names the clauses the claim contradicts, then judges it against each of them. The answer comes back in about 3 seconds, under the claim: the clause it breaks, quoted from the policy, and how many pages and tokens Snap read and how long it took.
+Check one claim against a whole 380-page rulebook in a single SubQ Snap request. Snap names the clause it breaks.
+
+https://github.com/user-attachments/assets/dc5164ae-c731-4eb0-b394-30868d40ef65
+
+Ask whether a claim, such as "Guaranteed 5% return", is within policy. Snap reads the whole rulebook, about 212K tokens, in one request, names the clauses the claim contradicts, then judges it against each of them. The answer comes back in about 3 seconds, under the claim: the clause it breaks, quoted from the policy, and how many pages and tokens Snap read and how long it took.
+
+## How it works
 
 Snap never generates text. It takes a `state` and a set of typed questions and returns typed answers with probabilities:
 
@@ -22,11 +28,9 @@ npm run dev
 
 Open http://localhost:3000. Every decision comes from the live Snap API, so the key is required. It is only read on the server; the browser talks to `/api/*`, never to SubQ directly.
 
-**Run it locally; do not deploy it publicly as-is.** `/api/screen` and the upload route (`/api/rulebook`) have no authentication and no rate limit, and each check sends the whole document to Snap on your key, about 212K input tokens a time. Anyone who can reach the server can spend your tokens. Put it behind auth and a rate limit before exposing it.
+Run it locally; see [Before you deploy](#before-you-deploy).
 
-The page has one flow and asks one question: **Is this in policy?** The page carries no product branding. The left column holds the policy's name and how heavy it is, in three big numbers (pages, words, tokens), level with the check beside it. On the right is the card, which asks "Is this claim within our policy?" in large type and opens on the claim "Guaranteed 5% return"; type over it to check anything else. Under it is the book itself, one tile per page. Pointing at a page opens a thumbnail beside it: its clause, how many words that clause runs to, and the page drawn as grey lines as dense as its text. Clicking pins it and shows the clause's rule in one sentence.
-
-On Check a navy frame draws around the card and the same page grid scans while Snap reads the whole policy; the frame's tab says what is going in ("380 pages · 1 request") and its stopwatch runs. When the answer arrives, the pages of every clause the claim contradicts, or that a person should decide, light up at once and the rest of the book fades, with the page range on the first one or two. A moment later the grid gives way to the answer, joined to the card by a dotted line: one large word (**Yes**, **No** or **Unclear**) and the clause it rests on ("It breaks clause 3.3 and 2 more"). Below it, the clause itself, quoted word for word from the policy with Snap's pick marked, its pages, and "Read the whole section" for the procedures and examples that follow the rule. Then the numbers: pages read, clauses compared, requests, tokens (about 214K, the whole document) and seconds to decide. Changing the words brings the book back.
+The page asks one question: **Is this in policy?** The left column shows the policy's size (pages, words, tokens). On the right, a card opens on the claim "Guaranteed 5% return"; type over it to check anything else. Under it, the rulebook is drawn one tile per page. On **Check**, the page grid scans while Snap reads; when the answer arrives, the pages of every clause the claim contradicts light up, and the result shows one word (**Yes**, **No** or **Unclear**), the clause quoted word for word with Snap's pick marked, and the pages, tokens and seconds it took.
 
 - **No** (flagged): compliance at 0.15 or below, and Snap at least 0.85 sure the clause applies.
 - **Yes** (cleared): compliance at 0.90 or above.
@@ -258,3 +262,23 @@ What a live suite cannot pin down: the client's retry on a 429 or 5xx, which run
 - No flag without its clause: every contradiction names the clause and its pages, with the words Snap picked from it quoted exactly.
 - Uploads never touch disk.
 - No real companies, people or regulation text in the shipped use case.
+
+## Videos
+
+`output/` has two 20-second cuts, each in 16:9 and 1:1:
+
+- `policy-check-live-*.mp4`: recorded from the real page by `record_live.py`, using [`brand/live_cut.py`](../brand/live_cut.py). The opening claim, checked against the whole rulebook in one request.
+- `policy-check-*.mp4`: a motion graphic of one live call (numbers in `demo_call.json`), built by `render_format.py`.
+
+They need Python with matplotlib and Playwright (`python -m playwright install chromium`), and ffmpeg on `PATH`.
+
+```bash
+npm run dev &                    # the page on :3000
+python record_live.py record     # one take per size into takes/
+python record_live.py cut        # output/policy-check-live-*.mp4
+python render_format.py          # output/policy-check-*.mp4
+```
+
+## Before you deploy
+
+This is a local demo. `/api/screen` and the upload route (`/api/rulebook`) have no authentication and no rate limit, and each check sends the whole document to Snap on your key, about 212K input tokens a time. Anyone who can reach the server can spend your tokens. Put it behind auth and a rate limit before exposing it.

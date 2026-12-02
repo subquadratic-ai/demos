@@ -10,9 +10,15 @@ what its cards say. This module does the rest:
                                   <out>.webm and <out>.json (marks in video
                                   seconds, plus whatever drive returns).
   cut(name, take, cards, ...)     hook card, the recording between two marks at
-                                  real speed with a "real app" tag, proof cards,
-                                  and the end card: the color SubQ lockup on
-                                  white, drawn from the file as-is.
+                                  real speed with a "real app" tag, proof cards
+                                  laid over the recording's last frame (dimmed,
+                                  so the result stays on the demo), and the end
+                                  card: the color SubQ lockup on white, drawn
+                                  from the file as-is.
+
+When a take's .webm is gone (takes/ keeps only the .json), cut() takes the hook
+and the recording from the demo's existing mp4 instead and redraws the rest, so
+the cards can change without recording again.
 
 Nothing on the recorded page is mocked or retimed. Needs Playwright with
 Chromium, matplotlib, and ffmpeg (FFMPEG env var, or on PATH).
@@ -44,6 +50,7 @@ SANS, MONO = "IBM Plex Sans", "IBM Plex Mono"
 FPS, TOTAL = 30, 20.0
 BG, INK, MUTED, YELLOW, GREEN, RED = "#0d0d0d", "#f5f2ed", "#a39e94", "#ffe237", "#7dce6a", "#ff7a66"
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
+SCRIM, SCRIM_IN = 0.86, 0.4  # how dark the page gets behind the proof cards, and how long that takes
 
 
 # ---- Recording ------------------------------------------------------------------------------------
@@ -172,17 +179,25 @@ def end():
     return draw
 
 
-def _card_clip(w, h, draw, secs, path, frames, light=False):
+def _card_clip(w, h, draw, secs, path, frames, light=False, under=None, fade_in=False):
+    """under: a still of the page to draw the card over, behind a dark scrim. fade_in: the scrim
+    darkens over SCRIM_IN seconds instead of starting dark (the first card after the recording)."""
     dpi = 100
     os.makedirs(frames, exist_ok=True)
     n = round(secs * FPS)
+    page = plt.imread(under) if under else None
     for i in range(n):
         fig = plt.figure(figsize=(w / dpi, h / dpi), dpi=dpi)
         ax = fig.add_axes([0, 0, 1, 1])
         ax.set_xlim(0, w)
         ax.set_ylim(h, 0)
         ax.axis("off")
-        ax.add_patch(Rectangle((0, 0), w, h, fc="#ffffff" if light else BG, ec="none", zorder=0))
+        if page is not None:
+            ax.imshow(page, extent=(0, w, h, 0), zorder=0, interpolation="nearest")
+            dim = SCRIM * (ease(i / FPS / SCRIM_IN) if fade_in else 1)
+            ax.add_patch(Rectangle((0, 0), w, h, fc=BG, alpha=dim, ec="none", zorder=1))
+        else:
+            ax.add_patch(Rectangle((0, 0), w, h, fc="#ffffff" if light else BG, ec="none", zorder=0))
         draw(Card(ax, w, h, dpi), i / FPS)
         fig.savefig(f"{frames}/f_{i:04d}.png")
         plt.close(fig)
@@ -217,6 +232,19 @@ def _encode(inputs, filters, out):
     subprocess.run(cmd, check=True)
 
 
+def _first_card_frame(path, after_s):
+    """Index of the first proof-card frame in an existing cut: the first frame after after_s that is
+    solid card background (a card's first frame has no text yet), right after one that is not."""
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    n = 64 * 36
+    solid = [max(raw[i:i + n]) <= 22 for i in range(0, len(raw) - n + 1, n)]
+    for i in range(round(after_s * FPS), len(solid)):
+        if solid[i] and not solid[i - 1]:
+            return i
+    raise ValueError(f"{path}: no proof card found after {after_s}s")
+
+
 # ---- The cut --------------------------------------------------------------------------------------
 
 def cut(name, take_prefix, out_dir, hook_card, cards, clip, tag="Real app · real time · no cuts",
@@ -245,18 +273,32 @@ def cut(name, take_prefix, out_dir, hook_card, cards, clip, tag="Real app · rea
     tmp = f"{out_dir}/frames_{name}"
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
-    parts = [f"{tmp}/0.mp4"]
-    _card_clip(w, h, hook_card, hook_s, parts[0], f"{tmp}/hook")
-    for i, (x, y, s) in enumerate(pieces):
-        label = tag if s == 1 else f"Real app · {s:g}× speed"
-        _tag(w, h, label, f"{tmp}/tag{i}.png")
-        p = f"{tmp}/r{i}.mp4"
-        _encode(["-ss", f"{x:.3f}", "-t", f"{y - x:.3f}", "-i", take_prefix + ".webm", "-i", f"{tmp}/tag{i}.png"],
-                f"[0:v]setpts=PTS/{s},fps={FPS},scale={w}:{h},setsar=1[r];[r][1:v]overlay=0:0", p)
-        parts.append(p)
+    if os.path.exists(take_prefix + ".webm"):
+        parts = [f"{tmp}/0.mp4"]
+        _card_clip(w, h, hook_card, hook_s, parts[0], f"{tmp}/hook")
+        for i, (x, y, s) in enumerate(pieces):
+            label = tag if s == 1 else f"Real app · {s:g}× speed"
+            _tag(w, h, label, f"{tmp}/tag{i}.png")
+            p = f"{tmp}/r{i}.mp4"
+            _encode(["-ss", f"{x:.3f}", "-t", f"{y - x:.3f}", "-i", take_prefix + ".webm", "-i", f"{tmp}/tag{i}.png"],
+                    f"[0:v]setpts=PTS/{s},fps={FPS},scale={w}:{h},setsar=1[r];[r][1:v]overlay=0:0", p)
+            parts.append(p)
+    else:
+        # No raw take: reuse the hook and the recording from the cut already in output/.
+        prev = f"{out_dir}/{name}.mp4"
+        assert os.path.exists(prev), f"{name}: no {take_prefix}.webm and no {prev} to recut from"
+        shutil.copy(prev, f"{tmp}/prev.mp4")
+        head = _first_card_frame(f"{tmp}/prev.mp4", hook_s + 0.5)
+        left = TOTAL - head / FPS - end_s
+        parts = [f"{tmp}/head.mp4"]
+        _encode(["-i", f"{tmp}/prev.mp4"], f"[0:v]trim=end_frame={head},setpts=PTS-STARTPTS[v]", parts[0])
+    # The page as the recording leaves it: the proof cards are drawn over this frame.
+    still = f"{tmp}/still.png"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-sseof", "-0.1", "-i", parts[-1], "-update", "1",
+                    "-frames:v", "1", still], check=True)
     for i, (draw, wt) in enumerate(cards):
         p = f"{tmp}/{i + 2}.mp4"
-        _card_clip(w, h, draw, left * wt / weights, p, f"{tmp}/c{i}")
+        _card_clip(w, h, draw, left * wt / weights, p, f"{tmp}/c{i}", under=still, fade_in=i == 0)
         parts.append(p)
     p = f"{tmp}/end.mp4"
     _card_clip(w, h, end(), end_s, p, f"{tmp}/end", light=True)

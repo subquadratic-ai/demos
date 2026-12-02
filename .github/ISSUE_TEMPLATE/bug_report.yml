@@ -1,0 +1,46 @@
+name: Bug report
+description: Something in a demo doesn't work.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please **remove your API key** from anything you paste.
+        Security problems go through private reporting instead (see SECURITY.md).
+  - type: dropdown
+    id: demo
+    attributes:
+      label: Which demo?
+      options:
+        - Chess
+        - Go
+        - Sudoku
+        - Playground
+        - Policy Check
+        - Refund Desk
+        - Candidate Screening
+        - Screen Scout
+        - Listing Match
+        - Brand Match
+        - Site Inspection
+        - Context Curation
+        - Other / whole repo
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      render: shell
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: macOS 15, Node 22.12, Chrome 131

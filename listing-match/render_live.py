@@ -46,6 +46,7 @@ HOOK, END = 2.5, 3.0
 LEAD, TAIL = 1.4, 3.3  # recording kept before Enter, and after SubQ's lane finished (the carousel settles)
 BG, INK, MUTED, YELLOW, GREEN = "#0d0d0d", "#f5f2ed", "#a39e94", "#ffe237", "#7dce6a"
 FFMPEG = os.environ.get("FFMPEG", "ffmpeg")
+SCRIM, SCRIM_IN = 0.86, 0.4  # how dark the page gets behind the proof cards, and how long that takes
 
 # README, "Command line": 2026-10-08, production endpoint, Austin, 40 listings with photos,
 # 7 wishes, 8 requests in flight per model. SubQ 3.6s / $0.0044, GPT-6 Luna 23.8s / $0.0091.
@@ -62,12 +63,18 @@ def text(ax, x, y, s, size, dpi, color=INK, weight="regular", family=SANS, ha="c
             ha=ha, va=va, alpha=alpha, zorder=3)
 
 
-def card(ax, w, h, kind, t, take, dpi, square):
-    """One frame of a black card. t is seconds into the card."""
+def card(ax, w, h, kind, t, take, dpi, square, under=None, fade_in=False):
+    """One frame of a card. t is seconds into the card. under: a still of the page to draw the card
+    over, behind a dark scrim, so the result stays on the demo; fade_in darkens it over SCRIM_IN s."""
     ax.set_xlim(0, w)
     ax.set_ylim(h, 0)
     ax.axis("off")
-    ax.add_patch(Rectangle((0, 0), w, h, fc=BG if kind != "end" else "#ffffff", ec="none", zorder=0))
+    if under is not None:
+        ax.imshow(under, extent=(0, w, h, 0), zorder=0, interpolation="nearest")
+        dim = SCRIM * (ease(t / SCRIM_IN) if fade_in else 1)
+        ax.add_patch(Rectangle((0, 0), w, h, fc=BG, alpha=dim, ec="none", zorder=1))
+    else:
+        ax.add_patch(Rectangle((0, 0), w, h, fc=BG if kind != "end" else "#ffffff", ec="none", zorder=0))
     head = 72 if not square else 58
     big = 170 if not square else 140
     body = 38 if not square else 32
@@ -107,15 +114,16 @@ def card(ax, w, h, kind, t, take, dpi, square):
         draw_logo(ax, w, h, ease(t / 0.35), wide=not square)
 
 
-def card_clip(w, h, kind, secs, take, path, tmp):
+def card_clip(w, h, kind, secs, take, path, tmp, under=None, fade_in=False):
     dpi, square = 100, w == h
     frames = f"{tmp}/{kind}"
     os.makedirs(frames, exist_ok=True)
     n = round(secs * FPS)
+    page = plt.imread(under) if under else None
     for i in range(n):
         fig = plt.figure(figsize=(w / dpi, h / dpi), dpi=dpi)
         ax = fig.add_axes([0, 0, 1, 1])
-        card(ax, w, h, kind, i / FPS, take, dpi, square)
+        card(ax, w, h, kind, i / FPS, take, dpi, square, page, fade_in)
         fig.savefig(f"{frames}/f_{i:04d}.png", facecolor="#000000")
         plt.close(fig)
     encode(["-framerate", str(FPS), "-i", f"{frames}/f_%04d.png"], [], path)
@@ -155,33 +163,61 @@ def duration(path):
     return int(hh) * 3600 + int(mm) * 60 + float(ss)
 
 
+def first_card_frame(path, after_s):
+    """Index of the first proof-card frame in an existing cut: the first frame after after_s that is
+    solid card background (a card's first frame has no text yet), right after one that is not."""
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-vf", "scale=64:36,format=gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    n = 64 * 36
+    solid = [max(raw[i:i + n]) <= 22 for i in range(0, len(raw) - n + 1, n)]
+    for i in range(round(after_s * FPS), len(solid)):
+        if solid[i] and not solid[i - 1]:
+            return i
+    raise ValueError(f"{path}: no proof card found after {after_s}s")
+
+
 def render(w, h, name, take_prefix):
     take = json.load(open(take_prefix + ".json"))
     video = take_prefix + ".webm"
-    # The page clock starts a beat before the video's first frame; line them up from the end.
-    offset = take["video_end_s"] - duration(video)
-    start = take["run_start_s"] - offset - LEAD
-    rec = LEAD + (take["lane_finished_s"]["subq"] - take["run_start_s"]) + TAIL
     proof = 3.6
-    compare = TOTAL - HOOK - rec - proof - END
-    assert compare > 2.5, f"recording segment too long: {rec:.2f}s"
 
     tmp = f"{HERE}/frames_{name}"
     shutil.rmtree(tmp, ignore_errors=True)
     os.makedirs(tmp)
     out = f"{HERE}/output"
     os.makedirs(out, exist_ok=True)
-    card_clip(w, h, "hook", HOOK, take, f"{tmp}/1.mp4", tmp)
-    pill(w, h, f"{tmp}/pill.png")
-    encode(["-ss", f"{start:.3f}", "-t", f"{rec:.3f}", "-i", video, "-i", f"{tmp}/pill.png"],
-           f"[0:v]fps={FPS},scale={w}:{h},setsar=1[v];[v][1:v]overlay=0:0", f"{tmp}/2.mp4")
-    card_clip(w, h, "proof", proof, take, f"{tmp}/3.mp4", tmp)
-    card_clip(w, h, "compare", compare, take, f"{tmp}/4.mp4", tmp)
+    if os.path.exists(video):
+        # The page clock starts a beat before the video's first frame; line them up from the end.
+        offset = take["video_end_s"] - duration(video)
+        start = take["run_start_s"] - offset - LEAD
+        rec = LEAD + (take["lane_finished_s"]["subq"] - take["run_start_s"]) + TAIL
+        compare = TOTAL - HOOK - rec - proof - END
+        assert compare > 2.5, f"recording segment too long: {rec:.2f}s"
+        card_clip(w, h, "hook", HOOK, take, f"{tmp}/1.mp4", tmp)
+        pill(w, h, f"{tmp}/pill.png")
+        encode(["-ss", f"{start:.3f}", "-t", f"{rec:.3f}", "-i", video, "-i", f"{tmp}/pill.png"],
+               f"[0:v]fps={FPS},scale={w}:{h},setsar=1[v];[v][1:v]overlay=0:0", f"{tmp}/2.mp4")
+        head = [f"{tmp}/1.mp4", f"{tmp}/2.mp4"]
+    else:
+        # No raw take (takes/ keeps only the .json): reuse the hook and recording from the cut in output/.
+        shutil.copy(f"{out}/{name}.mp4", f"{tmp}/prev.mp4")
+        cut_at = first_card_frame(f"{tmp}/prev.mp4", HOOK + 0.5)
+        rec = cut_at / FPS - HOOK
+        compare = TOTAL - cut_at / FPS - proof - END
+        encode(["-i", f"{tmp}/prev.mp4"], f"[0:v]trim=end_frame={cut_at},setpts=PTS-STARTPTS[v]", f"{tmp}/2.mp4")
+        head = [f"{tmp}/2.mp4"]
+    # The page as the recording leaves it: the proof cards are drawn over this frame.
+    still = f"{tmp}/still.png"
+    subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-sseof", "-0.1", "-i", head[-1], "-update", "1",
+                    "-frames:v", "1", still], check=True)
+    card_clip(w, h, "proof", proof, take, f"{tmp}/3.mp4", tmp, under=still, fade_in=True)
+    card_clip(w, h, "compare", compare, take, f"{tmp}/4.mp4", tmp, under=still)
     card_clip(w, h, "end", END, take, f"{tmp}/5.mp4", tmp)
-    parts = [f"{tmp}/{i}.mp4" for i in range(1, 6)]
+    parts = head + [f"{tmp}/{i}.mp4" for i in range(3, 6)]
+    k = len(parts)
     encode(sum([["-i", p] for p in parts], []),
-           "".join(f"[{i}:v]setsar=1[s{i}];" for i in range(5))
-           + "".join(f"[s{i}]" for i in range(5)) + "concat=n=5:v=1:a=0[v]", f"{tmp}/all.mp4")
+           "".join(f"[{i}:v]setsar=1[s{i}];" for i in range(k))
+           + "".join(f"[s{i}]" for i in range(k)) + f"concat=n={k}:v=1:a=0[v]", f"{tmp}/all.mp4")
     shutil.move(f"{tmp}/all.mp4", f"{out}/{name}.mp4")
     # Poster: the app mid-scan, the frame people stop on.
     subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-ss", f"{HOOK + LEAD + 0.5:.2f}", "-i", f"{out}/{name}.mp4",

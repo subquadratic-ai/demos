@@ -1,6 +1,14 @@
 # Listing Match
 
-Screen every listing in a city against a guest's wishes with **SubQ Snap** (`subq-snap-latest`), optionally racing an LLM on the same listings **and the same cover photos**. Each wish ("real desk for work", "stylish interior", "pool") is one yes/no decision per listing, and some are judged from the photo. The page times and prices every model live, then shows how much faster and cheaper SubQ was and how closely the LLM agreed with it.
+Screen every listing in a city against a guest's wishes, cover photos included, with **SubQ Snap** (`subq-snap-latest`). Optionally race an LLM on the same listings and the same photos.
+
+https://github.com/user-attachments/assets/45d99572-5ec4-477a-981d-df76a4464bbd
+
+Each wish ("real desk for work", "stylish interior", "pool") is one yes/no decision per listing, and some are judged from the photo. The page times and prices every model live, then shows how much faster and cheaper SubQ was and how closely the LLM agreed with it.
+
+## Run it
+
+Needs Python 3.11+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
@@ -10,24 +18,13 @@ uv run listing-match-app    # → http://localhost:8001 (--port 8000 for another
 
 The page opens with a search already filled in (Austin, a work trip with a dog, 7 wishes, 24 listings), with SubQ running alone. Press **Find matches** (or **Enter**). **Edit search** opens the settings: city, trip presets, hard limits, wishes (mark must-haves, add your own question), SubQ Snap alone or against one LLM (GPT-6 Luna or Claude Haiku 5.5), and the number of listings (up to 100).
 
-> **Not for public deployment as-is.** `POST /api/run` has no authentication and no rate limit, and every run spends money on your SubQ and OpenRouter keys. Put it behind auth (or keep it local) before exposing it.
-
 ## The page
 
-- On a window at least 700px wide the page fills the window edge to edge, scaled so the shorter side is 1080px. For a square social video, record a square window.
+- On a window at least 700px wide the page fills the window edge to edge, scaled so the shorter side is 1080px.
 - Each listing is a small card: cover photo, name, price, type, bedrooms, rating and the start of the description, in 6 columns (the default 24 listings fill 4 rows). A scan line sweeps each photo once in 1.0s, and a card's verdict appears when both the sweep and the answer are done. When the run ends, the listings that didn't match fade out and the matches move into a carousel, best first. Against an LLM the lanes are half as wide and show bare photos.
 - `?autorun` starts the default run a second after the page loads.
 - Every listing is sent at once (`RACE_CONCURRENCY`, default 100). SubQ answers 24 listings in about 1s; a SubQ-only run takes about 3.6s end to end. Against GPT-6 Luna a run takes about 21–25s; against Claude Haiku 5.5, about 8–13s.
-- **Do a warm-up run before recording.** The first run after about 10 idle minutes can include one slow SubQ request (12.8s once on production); runs right after it took 3.6–3.9s.
-
-### Demo videos
-
-`output/` holds two 20-second cuts, each in 16:9 and 1:1:
-
-- `listing-match-*.mp4` (`render_format.py`): a motion graphic of one measured call, twelve Austin listings with photos (numbers in `demo_call.json`).
-- `listing-match-live-*.mp4` (`render_live.py`): the middle is a real screen recording of this page, SubQ alone on 24 Austin listings, at real speed with no cuts inside the run. `scripts/record_race.py` records a take with Playwright and saves the lanes' own totals in `takes/`; the proof card uses that take's time and cost (1.20s and 1.27s, $0.0029 each, recorded 2026-11-19), and the comparison card uses the benchmark below, labelled with its date.
-
-The render scripts use the shared `../brand` package (logo and fonts) and ffmpeg. Install their Python dependencies with `uv sync --extra video`, and run `uv run playwright install chromium` before recording takes.
+- The first run after about 10 idle minutes can include one slow SubQ request (12.8s once on production); runs right after it took 3.6–3.9s.
 
 ## Command line
 
@@ -77,7 +74,7 @@ Every listing is its own request, and all of them go out at once. The server kee
 
 ## Deploying to Vercel
 
-`api/index.py` is the entry point, and the whole app runs as one function. `vercel.json` sets `maxDuration` to 300s, which needs a Vercel Pro plan (Hobby caps functions lower; a SubQ-only run fits easily, an LLM run may not). `.vercelignore` leaves out the videos, takes and render scripts. Read the note at the top about auth before deploying anywhere public.
+`api/index.py` is the entry point, and the whole app runs as one function. `vercel.json` sets `maxDuration` to 300s, which needs a Vercel Pro plan (Hobby caps functions lower; a SubQ-only run fits easily, an LLM run may not). `.vercelignore` leaves out the videos, takes and render scripts. Read [Before you deploy](#before-you-deploy) first.
 
 ## Layout
 
@@ -99,3 +96,16 @@ api/index.py     Vercel entry point
 ## Data and photos
 
 Listing data is from [Inside Airbnb](https://insideairbnb.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): trimmed samples of the Austin, Asheville and San Diego snapshots from June 2026 (details in `data/SOURCE.md`). Cover photos are not stored in this repo; the app loads them at runtime from Airbnb's image CDN, using the photo links in that data.
+
+## Videos
+
+`output/` holds two 20-second cuts, each in 16:9 and 1:1:
+
+- `listing-match-*.mp4` (`render_format.py`): a motion graphic of one measured call, twelve Austin listings with photos (numbers in `demo_call.json`).
+- `listing-match-live-*.mp4` (`render_live.py`): the middle is a real screen recording of this page, SubQ alone on 24 Austin listings, at real speed with no cuts inside the run. `scripts/record_race.py` records a take with Playwright and saves the lanes' own totals in `takes/`; the proof card uses that take's time and cost (1.20s and 1.27s, $0.0029 each, recorded 2026-11-19), and the comparison card uses the benchmark below, labelled with its date.
+
+The render scripts use the shared [`brand/`](../brand/) package (logos and fonts) and ffmpeg. Install their Python dependencies with `uv sync --extra video`, and run `uv run playwright install chromium` before recording takes. Do a warm-up run first, so the take doesn't include a cold request. For the 1:1 cut, record a square window.
+
+## Before you deploy
+
+`POST /api/run` has no authentication and no rate limit, and every run spends money on your SubQ and OpenRouter keys. Keep it local, or put it behind auth, before exposing it.
